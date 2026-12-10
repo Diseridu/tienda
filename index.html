@@ -2872,6 +2872,7 @@ function vCategoria(cat) {
   <div class="wrap">
     <div class="toolbar"><span class="count">${lista.length} diseños</span>${filtro}</div>
     ${cat === 'remeras' ? `<a class="cta-3d" href="#tu-diseno"><div><strong>ESTAMPÁ TU DISEÑO</strong><small>Subí tu imagen, ubicala en la remera y mirá cómo queda antes de pedirla.</small></div><img src="norma-negra.jpg" alt=""></a>` : ''}
+    ${cat === 'stickers' ? `<a class="cta-3d" href="#pliego"><div><strong>ARMÁ TU PLIEGO</strong><small>Subí tus PNG, elegí tamaño y cantidad, y descargá el pliego A3 listo para imprimir.</small></div><img src="S41.webp" alt=""></a>` : ''}
     ${cat === 'encendedores' ? `<a class="cta-3d" href="#encendedor-3d"><div><strong>ARMÁ TU FUEGO EN 3D</strong><small>Elegí un diseño o subí el tuyo, giralo y mirá cómo queda antes de pedirlo.</small></div><img src="fuego-sol.jpg" alt=""></a>` : ''}
     ${ofe.length ? `<p class="eyebrow ofe-eyebrow">Últimas unidades · ${ofertaTxt(ofe[0])}</p>
     <div class="grid">${ofe.map(card).join('')}</div>
@@ -2989,6 +2990,7 @@ function render() {
   else if (CATS[h]) { vista.innerHTML = vCategoria(h); cat = h; }
   else if (h === 'tu-diseno') { vista.innerHTML = vDiseno(); cat = 'remeras'; conBarra = true; genInit(); }
   else if (h === 'encendedor-3d') { vista.innerHTML = vEncendedor3D(); cat = 'encendedores'; conBarra = true; e3dIniciar(); }
+  else if (h === 'pliego') { vista.innerHTML = vPliego(); cat = 'stickers'; }
   else if (h === 'regalo') { vista.innerHTML = vRegalo(); cat = 'regalo'; conBarra = true; regaloInit(); }
   else if (h === 'canjear') { vista.innerHTML = vCanjear(); cat = 'regalo'; canjeInit(); }
   else if (h === 'carrito') { vista.innerHTML = vCarrito(); cat = 'carrito'; conBarra = CARRO.length > 0; carroPintar(); }
@@ -3011,6 +3013,20 @@ function render() {
   $('#pie-ig').textContent = '@' + INSTAGRAM;
   window.scrollTo(0, 0);
 }
+const PLIEGO_URL = 'https://jolly-seahorse-024db8.netlify.app';
+function vPliego() {
+  return `
+  <section class="cat-head stickers">
+    <div class="wrap"><h1>ARMÁ TU PLIEGO</h1><p>Subí tus stickers en PNG, elegí tamaño y cantidad, y descargá el pliego A3 o A3+ en PDF o PNG para mandar a imprimir.</p></div>
+  </section>
+  <div class="wrap"><a class="back" href="#stickers">← Volver a stickers</a></div>
+  <iframe id="pliego-frame" src="${PLIEGO_URL}/?embed" title="Armador de pliegos de stickers" loading="lazy" style="width:100%;border:0;border-block:2px solid var(--tinta);display:block;min-height:900px;background:#161616"></iframe>`;
+}
+window.addEventListener('message', e => {
+  if (e.origin !== PLIEGO_URL) return;
+  const h = e.data && e.data.pliegoAlto, f = document.getElementById('pliego-frame');
+  if (f && typeof h === 'number' && h > 200) f.style.height = h + 'px';
+});
 let pendingColor = null;
 function tabsMas() {
   const t = document.querySelector('.top .tabs');
