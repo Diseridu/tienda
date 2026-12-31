@@ -697,6 +697,12 @@ a { color: inherit; }
   padding: 9px 12px 8px; font: 600 12px/1 var(--label); letter-spacing: .08em; text-transform: uppercase;
 }
 .t3d-giro[aria-pressed="true"] { background: var(--tinta); color: var(--papel); }
+.t3d-zoom { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: row-reverse; gap: 8px; }
+.t3d-zoom button { width: 44px; height: 44px; padding: 0; border: 2px solid var(--tinta); border-radius: 50%; background: var(--papel); font: 600 22px/1 var(--label); }
+.t3d-zoom button:disabled { opacity: .45; cursor: default; }
+.t3d-cig { display: grid; gap: 10px; }
+.t3d-cig .seg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.t3d-cig .seg small { display: block; margin-top: 3px; font: 500 11px/1 var(--texto); letter-spacing: 0; text-transform: none; }
 .t3d-nota { margin: 0; font-size: 13px; color: var(--tinta-suave); }
 
 /* ---------- Carrito ---------- */
@@ -2702,7 +2708,7 @@ a { color: inherit; }
    "precio": null,
    "tag": "",
    "foto": "tucanillo.jpg",
-   "modelo3d": "tucanillo-3d.js",
+   "modelo3d": "tucanillo-3d.js?v=2",
    "desc": "Un anillo con pico: va en el dedo y sostiene el armado cruzado arriba. Diseño propio, impreso en 3D.",
    "proximo": true,
    "aviso": "Es un prototipo y todavía no está a la venta. Esta versión de plástico no es apta para usar con el armado encendido.",
@@ -3840,7 +3846,7 @@ async function exportarIndex() {
    ========================================================= */
 // [nombre, color de la pieza, color de fondo]
 const T3D_COLORES = [
-  ['Petróleo', '#1D879A', '#A8CB72'], ['Coral', '#F15A3D', '#F3EBD3'], ['Amarillo', '#F0BD34', '#8A6B9E'], ['Verde', '#7DB343', '#F3EBD3'],
+  ['Petróleo', '#1D879A', '#A8CB72'], ['Coral', '#F15A3D', '#1D879A'], ['Amarillo', '#F0BD34', '#8A6B9E'], ['Verde', '#7DB343', '#8A6B9E'],
   ['Rosa', '#DF628A', '#1D879A'], ['Violeta', '#7A4FA0', '#F0BD34'], ['Negro', '#26242A', '#F15A3D'], ['Blanco', '#F4F2EC', '#1D879A']
 ];
 const t3dModelos = {};
@@ -3851,12 +3857,14 @@ function t3dVisor(p) {
           <canvas id="t3d-gl" hidden role="img" aria-label="${esc(p.nombre)} en 3D. Arrastrá para girarlo."></canvas>
           <p class="t3d-chip" id="t3d-chip" role="status">Cargando 3D…</p>
           <button type="button" class="t3d-giro" id="t3d-giro" hidden>Girar solo</button>
+          <div class="t3d-zoom" id="t3d-zoom" role="group" aria-label="Zoom" hidden><button type="button" data-t3z="0.78" aria-label="Acercar">+</button><button type="button" data-t3z="1.28" aria-label="Alejar">−</button></div>
         </div>
+        <div class="t3d-cig" id="t3d-cig" hidden></div>
         <div class="opt-label">Color <em id="t3d-nombre">${n}</em></div>
         <div class="e3d-colores" role="group" aria-label="Color">
           ${T3D_COLORES.map(([c, hex], i) => `<button type="button" class="e3d-col-btn" data-t3c="${i}" style="--sw:${hex}" aria-label="${c}" aria-pressed="${sel.tono === i}"></button>`).join('')}
         </div>
-        <p class="t3d-nota">Modelo 3D orientativo. Los colores finales dependen del plástico disponible.</p>`;
+        <p class="t3d-nota">Modelo 3D orientativo; el cigarrillo es solo para ver el calce. Los colores finales dependen del plástico disponible.</p>`;
 }
 function t3dIniciar(p) {
   const stage = $('#t3d-stage');
@@ -3880,6 +3888,19 @@ function t3dIniciar(p) {
     if (!document.body.contains(stage)) return;
     const v = t3dMontar(stage, t3dModelos[src]);
     pintar = v.pintar; e3dActivo = v.salir;
+    const cg = t3dModelos[src].cigarrillo, caja = $('#t3d-cig');
+    if (cg) {
+      caja.innerHTML = `<div class="opt-label">Cigarrillo <em id="t3d-grosor">Sin cigarrillo</em></div>
+        <div class="seg" role="group" aria-label="Grosor del cigarrillo"><button type="button" data-t3g="" aria-pressed="true">Sin</button>${cg.grosores.map(([n, d], i) => `<button type="button" data-t3g="${i}" aria-pressed="false">${n}<small>${String(d).replace('.', ',')} mm</small></button>`).join('')}</div>`;
+      caja.hidden = false;
+      caja.addEventListener('click', e => {
+        const b = e.target.closest('[data-t3g]'); if (!b) return;
+        const gr = b.dataset.t3g === '' ? null : cg.grosores[b.dataset.t3g];
+        caja.querySelectorAll('[data-t3g]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        $('#t3d-grosor').textContent = gr ? `${gr[0]} · ${String(gr[1]).replace('.', ',')} mm` : 'Sin cigarrillo';
+        v.cigarrillo(gr ? gr[1] : 0);
+      });
+    }
   }).catch(() => { if (document.body.contains(stage)) $('#t3d-chip').textContent = 'No se pudo cargar el 3D'; });
 }
 // Puntos y caras guardados como diferencias → geometría con normales suaves que respetan los filos
@@ -3916,10 +3937,10 @@ function t3dMontar(stage, malla) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputEncoding = THREE.sRGBEncoding;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 1, 400);
-  camera.position.set(-50, 30, 82);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 1, 600);
+  camera.position.set(-56, 33, 92);
   const controls = new THREE.OrbitControls(camera, canvas);
-  controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 60; controls.maxDistance = 160;
+  controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 48; controls.maxDistance = 260;
   controls.enableZoom = !(window.matchMedia && matchMedia('(hover: hover)').matches); // en compu la rueda sigue moviendo la página
   controls.autoRotateSpeed = 1.6; controls.autoRotate = !quieto;
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8078, .62));
@@ -3935,10 +3956,45 @@ function t3dMontar(stage, malla) {
   giro.onclick = () => { controls.autoRotate = !controls.autoRotate; verGiro(); };
   controls.addEventListener('start', () => { controls.autoRotate = false; verGiro(); });
   verGiro();
+  /* Zoom: los botones fijan una distancia y la cámara llega de a poco */
+  const zoom = $('#t3d-zoom'), foco = new THREE.Vector3(), brazo = new THREE.Vector3();
+  let meta = null;
+  const distancia = () => camera.position.distanceTo(controls.target);
+  const irA = d => { meta = Math.max(controls.minDistance, Math.min(controls.maxDistance, d)); };
+  zoom.addEventListener('click', e => { const b = e.target.closest('[data-t3z]'); if (b) irA((meta || distancia()) * Number(b.dataset.t3z)); });
+  controls.addEventListener('start', () => { meta = null; });
+  const [btnMas, btnMenos] = zoom.children;
+  const cg = malla.cigarrillo, cig = new THREE.Group(), cigMat = {};
+  const mover = () => {
+    const k = quieto ? 1 : .14;
+    brazo.copy(camera.position).sub(controls.target);
+    // con cigarrillo: de lejos se centra el conjunto y de cerca, la ranura
+    if (cig.visible) { const t = Math.max(0, Math.min(1, (brazo.length() - 70) / 100)); foco.set(12 * t - 1, 8 - 4 * t, 0); } else foco.set(0, 0, 0);
+    controls.target.lerp(foco, k);
+    if (meta !== null) { const d = brazo.length(), n = d + (meta - d) * k; brazo.setLength(Math.abs(meta - n) < .1 ? meta : n); if (Math.abs(meta - n) < .1) meta = null; }
+    camera.position.copy(controls.target).add(brazo);
+    const d = meta === null ? brazo.length() : meta;
+    btnMas.disabled = d <= controls.minDistance + .5; btnMenos.disabled = d >= controls.maxDistance - .5;
+  };
+  /* Cigarrillo apagado, apoyado donde cada grosor traba en la ranura */
+  if (cg) {
+    const mt = c => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).convertSRGBToLinear(), roughness: .85 });
+    Object.assign(cigMat, { papel: mt('#F7F3E8'), boquilla: mt('#D29A5B'), filtro: mt('#EFE3C8'), tabaco: mt('#6B4423') });
+    const tramo = (a, b, r, lado, t1, t2) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, b - a, 48), [lado, t2, t1]); m.rotation.z = -Math.PI / 2; m.position.x = (a + b) / 2; cig.add(m); };
+    const a = cg.desde, m = a + cg.boquilla, z = a + cg.largo;
+    tramo(a, m, 1.012, cigMat.boquilla, cigMat.filtro, cigMat.boquilla);
+    tramo(m, z, 1, cigMat.papel, cigMat.papel, cigMat.tabaco);
+    cig.rotation.z = cg.inclinacion * Math.PI / 180; cig.visible = false; scene.add(cig);
+  }
+  const cigarrillo = d => {
+    const antes = cig.visible; cig.visible = !!d;
+    if (d) { const r = d / 2; cig.scale.set(1, r, r); cig.position.set(cg.eje[0], cg.eje[1], r * cg.porRadio - cg.vertice); }
+    if (antes !== cig.visible) irA(d ? 172 : 113);
+  };
   let raf = 0;
-  (function cuadro() { raf = requestAnimationFrame(cuadro); controls.update(); renderer.render(scene, camera); })();
-  canvas.hidden = false; giro.hidden = false; $('#t3d-foto').hidden = true; $('#t3d-chip').textContent = 'Arrastrá para girar';
-  return { pintar, salir() { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); geo.dispose(); mat.dispose(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); } };
+  (function cuadro() { raf = requestAnimationFrame(cuadro); mover(); controls.update(); renderer.render(scene, camera); })();
+  canvas.hidden = false; giro.hidden = false; zoom.hidden = false; $('#t3d-foto').hidden = true; $('#t3d-chip').textContent = 'Arrastrá para girar';
+  return { pintar, cigarrillo, salir() { cancelAnimationFrame(raf); ro.disconnect(); controls.dispose(); geo.dispose(); mat.dispose(); cig.children.forEach(x => x.geometry.dispose()); Object.values(cigMat).forEach(x => x.dispose()); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); } };
 }
 
 /* =========================================================
